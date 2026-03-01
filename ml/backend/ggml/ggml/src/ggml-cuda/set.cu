@@ -35,5 +35,14 @@ void ggml_cuda_op_set(ggml_backend_cuda_context & ctx, ggml_tensor * dst) {
     dst_view.nb[2] = nb2;
     dst_view.nb[3] = nb3;
 
-    ggml_cuda_cpy(ctx, src1, &dst_view);
+    const size_t row_size = src1->ne[0] * ggml_element_size(src1);
+    for (int64_t i3 = 0; i3 < src1->ne[3]; i3++) {
+        for (int64_t i2 = 0; i2 < src1->ne[2]; i2++) {
+            for (int64_t i1 = 0; i1 < src1->ne[1]; i1++) {
+                const char * src_ptr = (const char *)src1->data + i3*src1->nb[3] + i2*src1->nb[2] + i1*src1->nb[1];
+                char       * dst_ptr = (char *)dst_view.data   + i3*nb3           + i2*nb2           + i1*nb1;
+                CUDA_CHECK(cudaMemcpyAsync(dst_ptr, src_ptr, row_size, cudaMemcpyDefault, ctx.stream()));
+            }
+        }
+    }
 }
